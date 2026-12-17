@@ -24,7 +24,7 @@ By default the app opens at `http://127.0.0.1:8765` (automatically selecting a f
   - **Instant Browser Preview (MathJax v3):** Renders headings, prose formatting (`\textbf`, `\emph`, `\underline`), citations/references (`\cite`, `\ref`, `\eqref`), lists, basic `tabular` tables, and inline/display equations while protecting math delimiters so modified equations never break rendering.
   - Shows an optional token-level **Math source diff** strip under modified display equations.
   - Auto-extracts `\newcommand` and `\DeclareMathOperator` definitions from your preamble (plus an optional custom macros drawer).
-- **Filters & Navigation:** Ignore whitespace, ignore `%` comments, ignore formatting-only commands, and jump across changes (`↑ Prev` / `↓ Next`, or `Alt+Up` / `Alt+Down`).
+- **Filters & Navigation:** Ignore whitespace, ignore `%` comments, ignore formatting-only commands, and jump across changes (`← Prev` / `Next →`, Left/Right arrow keys when focus is outside editable text boxes, `Esc` to exit an editor, or `Alt+Up` / `Alt+Down` anywhere).
 - **Exports:**
   - **Compile PDF (`latexdiff` + `pdflatex`/`xelatex`)** when a local TeX distribution is installed.
   - **Download `diff.tex`** (always available, even without local TeX).

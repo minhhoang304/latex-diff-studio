@@ -663,16 +663,65 @@ sudo tlmgr update --self && sudo tlmgr install latexdiff ulem xcolor</pre>
     els.themeToggle.textContent = isDark ? 'Dark Mode' : 'Light Mode';
   });
 
+  function isTextEditable(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+      const nonText = new Set([
+        'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color',
+      ]);
+      return !nonText.has((el.type || 'text').toLowerCase());
+    }
+    return false;
+  }
+
+  // Clicking outside editable text areas blurs any focused editor so Left/Right navigation works immediately
+  document.addEventListener('mousedown', (e) => {
+    if (isTextEditable(document.activeElement) && !isTextEditable(e.target)) {
+      document.activeElement.blur();
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
+    const modalOpen = !els.pdfModal.classList.contains('hidden');
+    if (e.key === 'Escape') {
+      if (modalOpen) {
+        els.pdfModal.classList.add('hidden');
+      } else if (isTextEditable(document.activeElement)) {
+        document.activeElement.blur();
+      }
+      return;
+    }
+
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       runCompare();
-    } else if (e.altKey && e.key === 'ArrowDown') {
+      return;
+    }
+
+    if (modalOpen) return;
+
+    if (e.altKey && e.key === 'ArrowDown') {
       e.preventDefault();
       jumpHunk(1);
-    } else if (e.altKey && e.key === 'ArrowUp') {
+      return;
+    }
+    if (e.altKey && e.key === 'ArrowUp') {
       e.preventDefault();
       jumpHunk(-1);
+      return;
+    }
+
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !isTextEditable(document.activeElement)) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        jumpHunk(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        jumpHunk(1);
+      }
     }
   });
 
