@@ -398,7 +398,7 @@ body {
 .editor-textarea {
   width: 100%;
   min-height: 210px;
-  max-height: 55vh;
+  max-height: 75vh;
   resize: vertical;
   border: none;
   padding: 12px;

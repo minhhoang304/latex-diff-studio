@@ -792,6 +792,50 @@ sudo tlmgr update --self && sudo tlmgr install latexdiff ulem xcolor</pre>
     });
   }
 
+  function bindEditorHeightSync(taA, taB) {
+    if (!taA || !taB || typeof ResizeObserver === 'undefined') return;
+    let activeResizer = null;
+    let syncing = false;
+
+    taA.addEventListener('pointerdown', () => { activeResizer = taA; });
+    taB.addEventListener('pointerdown', () => { activeResizer = taB; });
+    const clearActive = () => {
+      requestAnimationFrame(() => { activeResizer = null; });
+    };
+    window.addEventListener('pointerup', clearActive);
+    window.addEventListener('pointercancel', clearActive);
+
+    const syncFrom = (src, dst) => {
+      if (syncing) return;
+      const h = src.offsetHeight;
+      if (!h) return;
+      if (Math.abs(dst.offsetHeight - h) >= 1) {
+        syncing = true;
+        dst.style.height = `${h}px`;
+        requestAnimationFrame(() => { syncing = false; });
+      }
+    };
+
+    const ro = new ResizeObserver((entries) => {
+      if (activeResizer) {
+        const other = activeResizer === taA ? taB : taA;
+        syncFrom(activeResizer, other);
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.target === taA && taA.style.height) {
+          syncFrom(taA, taB);
+        } else if (entry.target === taB && taB.style.height) {
+          syncFrom(taB, taA);
+        }
+      }
+    });
+    ro.observe(taA);
+    ro.observe(taB);
+  }
+
+  bindEditorHeightSync(els.leftInput, els.rightInput);
+
   registerTab();
   fetchCapabilities();
   fetchExamples();
