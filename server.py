@@ -239,6 +239,13 @@ def load_examples() -> List[Dict[str, str]]:
 
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that reuses TIME_WAIT sockets immediately and exits cleanly."""
+
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 class _ServerLifecycle:
     """Tracks open browser tabs for refresh-safe auto-shutdown and manual quit."""
 
@@ -375,6 +382,10 @@ class CompareToolHandler(BaseHTTPRequestHandler):
             self._send_json(detect_tex_capabilities())
         elif path == "/api/examples":
             self._send_json({"examples": load_examples()})
+        elif path == "/favicon.ico":
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 
@@ -421,8 +432,16 @@ class CompareToolHandler(BaseHTTPRequestHandler):
             count = LIFECYCLE.unregister_tab(tab_id)
             self._send_json({"status": "ok", "active_tabs": count})
         elif path == "/api/shutdown":
-            self._send_json({"status": "shutting_down"})
-            LIFECYCLE.trigger_shutdown(delay=0.15)
+            body = json.dumps({"status": "shutting_down"}).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            self.close_connection = True
+            LIFECYCLE.trigger_shutdown(delay=0.05)
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 
@@ -430,6 +449,7 @@ class CompareToolHandler(BaseHTTPRequestHandler):
 def _pick_port(host: str, preferred: int) -> int:
     for port in range(preferred, preferred + 20):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, port))
                 return port
@@ -448,13 +468,25 @@ def main() -> None:
         action="store_true",
         help="Keep server running after all browser tabs are closed",
     )
+    parser.add_argument(
+        "--port-file",
+        default="",
+        help="Optional file path to write the bound port number once listening",
+    )
     args = parser.parse_args()
 
     port = _pick_port(args.host, args.port)
-    httpd = ThreadingHTTPServer((args.host, port), CompareToolHandler)
+    httpd = ReusableThreadingHTTPServer((args.host, port), CompareToolHandler)
     LIFECYCLE.attach(httpd, auto_shutdown=not args.no_auto_shutdown)
     actual_port = httpd.server_address[1]
     url = f"http://{args.host}:{actual_port}"
+
+    port_file_path = Path(args.port_file) if args.port_file else None
+    if port_file_path is not None:
+        try:
+            port_file_path.write_text(str(actual_port), encoding="utf-8")
+        except Exception:
+            pass
 
     caps = detect_tex_capabilities()
     tex_status = (
@@ -476,6 +508,12 @@ def main() -> None:
         print("\nShutting down LaTeX CompaReTool...", flush=True)
     finally:
         httpd.server_close()
+        if port_file_path is not None:
+            try:
+                if port_file_path.exists() and port_file_path.read_text(encoding="utf-8").strip() == str(actual_port):
+                    port_file_path.unlink()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

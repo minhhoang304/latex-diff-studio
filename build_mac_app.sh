@@ -21,7 +21,8 @@ cp -R "$PROJECT_DIR/examples" "$APP_PATH/Contents/Resources/app/"
 # 2. Write self-contained executable launcher (runs silently with no Terminal window)
 cat <<EOF > "$APP_PATH/Contents/MacOS/launch"
 #!/bin/sh
-PORT=$PORT
+PREFERRED_PORT=$PORT
+PORT_FILE="/tmp/latex_compare.port"
 SCRIPT_DIR="\$(cd "\$(dirname "\$0")" && pwd)"
 APP_DIR="\$(cd "\$SCRIPT_DIR/../Resources/app" && pwd)"
 
@@ -30,25 +31,40 @@ if [ ! -f "\$APP_DIR/server.py" ]; then
   exit 1
 fi
 
-if ! /usr/sbin/lsof -iTCP:\$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
+# Reuse an already-running instance if it is actively listening
+ACTIVE_PORT=""
+if [ -f "\$PORT_FILE" ]; then
+  SAVED_PORT="\$(cat "\$PORT_FILE" 2>/dev/null | tr -dc '0-9')"
+  if [ -n "\$SAVED_PORT" ] && /usr/sbin/lsof -iTCP:\$SAVED_PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
+    ACTIVE_PORT="\$SAVED_PORT"
+  fi
+fi
+if [ -z "\$ACTIVE_PORT" ] && /usr/sbin/lsof -iTCP:\$PREFERRED_PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
+  ACTIVE_PORT="\$PREFERRED_PORT"
+fi
+
+if [ -z "\$ACTIVE_PORT" ]; then
+  rm -f "\$PORT_FILE"
   cd "\$APP_DIR" || exit 1
-  nohup /usr/bin/python3 "\$APP_DIR/server.py" --port \$PORT --no-open >/tmp/latex_compare.log 2>&1 </dev/null &
-  READY=0
+  nohup /usr/bin/python3 "\$APP_DIR/server.py" --port \$PREFERRED_PORT --port-file "\$PORT_FILE" --no-open >/tmp/latex_compare.log 2>&1 </dev/null &
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    if /usr/sbin/lsof -iTCP:\$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
-      READY=1
-      break
+    if [ -f "\$PORT_FILE" ]; then
+      CAND_PORT="\$(cat "\$PORT_FILE" 2>/dev/null | tr -dc '0-9')"
+      if [ -n "\$CAND_PORT" ] && /usr/sbin/lsof -iTCP:\$CAND_PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
+        ACTIVE_PORT="\$CAND_PORT"
+        break
+      fi
     fi
-    sleep 0.2
+    sleep 0.15
   done
-  if [ "\$READY" -ne 1 ]; then
+  if [ -z "\$ACTIVE_PORT" ]; then
     ERR_MSG="\$(tail -n 5 /tmp/latex_compare.log 2>/dev/null || echo 'Unknown startup error')"
     /usr/bin/osascript -e "display alert \"LaTeX CompaReTool Failed to Start\" message \"\$ERR_MSG\" as critical" >/dev/null 2>&1 || true
     exit 1
   fi
 fi
 
-/usr/bin/open "http://127.0.0.1:\$PORT"
+/usr/bin/open "http://127.0.0.1:\$ACTIVE_PORT"
 EOF
 chmod +x "$APP_PATH/Contents/MacOS/launch"
 

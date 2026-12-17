@@ -231,5 +231,12 @@ class TestServerHandlers(unittest.TestCase):
         self.assertTrue(LIFECYCLE.shutdown_requested)
         LIFECYCLE.shutdown_requested = False
 
+    def test_reusable_server_and_favicon(self) -> None:
+        from server import ReusableThreadingHTTPServer
+        self.assertTrue(ReusableThreadingHTTPServer.allow_reuse_address)
+        self.assertTrue(ReusableThreadingHTTPServer.daemon_threads)
+        st, _, _ = _invoke_handler("GET", "/favicon.ico")
+        self.assertEqual(st, 204)
+
 if __name__ == "__main__":
     unittest.main()
