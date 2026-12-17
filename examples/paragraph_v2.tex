@@ -1,0 +1,8 @@
+\section{System Model and Problem Formulation}
+In this paper, we investigate a multi-user wireless communication system with $K$ active users and $M$ transmit antennas \cite{smith2024,chen2025}. The received signal-to-interference-plus-noise ratio (SINR) for user $k$ is modeled under \textbf{statistically bounded} channel state information (CSI) errors.
+
+\begin{equation}
+\gamma_k = \frac{|\mathbf{h}_k^H \mathbf{w}_k|^2}{\sum_{j \neq k}^{K} |\mathbf{h}_k^H \mathbf{w}_j|^2 + \sigma_k^2 + \epsilon_k}
+\end{equation}
+
+Our objective is to maximize the weighted sum spectral efficiency subject to a total transmit power budget $P_{\max}$ and per-user QoS thresholds $\gamma_k \ge \gamma_{\min}$, where $\mathbf{w}_k \in \mathbb{C}^{M \times 1}$ denotes the active beamforming vector.

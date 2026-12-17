@@ -1,0 +1,8 @@
+\section{Problem Formulation}
+In this paper, we consider a multi-user wireless communication system with $K$ active users and $N$ transmit antennas \cite{smith2024}. The received signal-to-interference-plus-noise ratio (SINR) for user $k$ is modeled under \emph{imperfect} channel state information (CSI).
+
+\begin{equation}
+\gamma_k = \frac{|\mathbf{h}_k^H \mathbf{w}_k|^2}{\sum_{j \neq k}^{K} |\mathbf{h}_k^H \mathbf{w}_j|^2 + \sigma^2}
+\end{equation}
+
+Our objective is to maximize the sum spectral efficiency subject to a total transmit power budget $P_{\max}$, where $\mathbf{w}_k \in \mathbb{C}^{N \times 1}$ denotes the beamforming vector.

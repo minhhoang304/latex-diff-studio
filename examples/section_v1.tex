@@ -1,0 +1,29 @@
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+
+\subsection{Convergence Analysis}
+We evaluate the proposed iterative solver on $x \in \R^d$ with regularization parameter $\lambda > 0$.
+% Draft note: verify Lipschitz constant
+
+\begin{align}
+f(x) &= \frac{1}{2}\norm{Ax - b}_2^2 + \lambda \norm{x}_1 \\
+x^{(t+1)} &= \mathrm{prox}_{\eta \lambda \|\cdot\|_1}\!\left(x^{(t)} - \eta \nabla g(x^{(t)})\right)
+\end{align}
+
+Key observations from the benchmark runs include:
+\begin{itemize}
+  \item Convergence is achieved in $120$ iterations on average.
+  \item Memory overhead scales linearly as $\mathcal{O}(d)$.
+\end{itemize}
+
+\begin{table}
+\caption{Solver Benchmark Comparison}
+\begin{tabular}{lcc}
+\toprule
+Method & Iterations & Objective Value \\
+\midrule
+Baseline GD & 240 & $1.42 \times 10^{-2}$ \\
+Proposed Solver & 120 & $8.75 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}

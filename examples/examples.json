@@ -1,0 +1,16 @@
+[
+  {
+    "id": "optimization_paragraph",
+    "title": "Paragraph + Equations (Revision Example)",
+    "description": "Engineering optimization paragraph with inline math, display equation, and citation edits.",
+    "left_file": "paragraph_v1.tex",
+    "right_file": "paragraph_v2.tex"
+  },
+  {
+    "id": "full_section_table",
+    "title": "Full Section + Table & Bullet List",
+    "description": "Multi-block LaTeX section with custom macros, align equations, itemize list, and tabular results.",
+    "left_file": "section_v1.tex",
+    "right_file": "section_v2.tex"
+  }
+]

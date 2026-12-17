@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LaTeX CompaReTool — Raw &amp; Rendered LaTeX Diff</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']],
+        packages: {'[+]': ['ams', 'color', 'boldsymbol', 'newcommand']},
+        processEscapes: true,
+        tags: 'none'
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      },
+      startup: {
+        typeset: false,
+        ready: () => {
+          MathJax.startup.defaultReady();
+          window.__mathjaxReady = true;
+          document.dispatchEvent(new CustomEvent('mathjax-ready'));
+        }
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"
+          onerror="window.__mathjaxError=true; document.dispatchEvent(new CustomEvent('mathjax-error'));"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-mark">ΔTeX</div>
+      <div>
+        <h1 class="brand-title">LaTeX CompaReTool</h1>
+        <p class="brand-sub">Raw source &amp; rendered LaTeX comparison</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="mathjax-badge" class="status-pill neutral" title="Browser math rendering status">MathJax: Loading…</span>
+      <span id="tex-badge" class="status-pill neutral" title="Local TeX compiler status">Local TeX: Checking…</span>
+      <button id="theme-toggle" class="btn btn-ghost btn-sm" title="Switch light/dark theme">Dark Mode</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- Input Controls & Editors -->
+    <section id="input-section" class="card input-section no-print">
+      <div class="section-toolbar">
+        <div class="toolbar-group">
+          <label for="example-select" class="sr-only">Load example</label>
+          <select id="example-select" class="select-input" title="Load a sample LaTeX comparison">
+            <option value="">Load example…</option>
+          </select>
+          <button id="swap-btn" class="btn btn-secondary btn-sm" title="Swap Version A and Version B">⇄ Swap A / B</button>
+          <button id="macros-toggle-btn" class="btn btn-secondary btn-sm" title="Add custom LaTeX macros for rendering">Macros</button>
+          <button id="clear-btn" class="btn btn-ghost btn-sm" title="Clear both editors">Clear</button>
+        </div>
+        <div class="toolbar-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="auto-compare" checked />
+            <span>Auto-update</span>
+          </label>
+          <button id="compare-btn" class="btn btn-primary btn-sm" title="Run comparison (Cmd/Ctrl + Enter)">Compare</button>
+          <button id="collapse-inputs-btn" class="btn btn-ghost btn-sm" title="Collapse or expand input editors">Collapse Editors</button>
+        </div>
+      </div>
+
+      <!-- Optional Custom Macros Drawer -->
+      <div id="macros-drawer" class="macros-drawer hidden">
+        <div class="macros-header">
+          <div>
+            <strong>Custom LaTeX Macros (Optional)</strong>
+            <span class="muted"> — Automatically extracted macros from your preamble are also applied.</span>
+          </div>
+          <span id="detected-macros-count" class="muted"></span>
+        </div>
+        <textarea id="extra-macros" class="code-input macros-input" rows="3"
+          placeholder="Example: \newcommand{\R}{\mathbb{R}}&#10;\DeclareMathOperator*{\argmin}{arg\,min}"></textarea>
+      </div>
+
+      <!-- Dual Input Editors -->
+      <div id="editors-grid" class="editors-grid">
+        <div class="editor-pane" data-dropzone="left">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span class="dot dot-del"></span>
+              <span>Version A (Original)</span>
+              <span id="left-filename" class="file-chip hidden"></span>
+            </div>
+            <div class="pane-actions">
+              <span id="left-meta" class="meta-text">0 lines</span>
+              <label class="btn btn-ghost btn-xs upload-label">
+                Upload .tex
+                <input type="file" id="left-file" accept=".tex,.txt,.latex" hidden />
+              </label>
+            </div>
+          </div>
+          <textarea id="left-input" class="code-input editor-textarea" spellcheck="false"
+            placeholder="Paste original LaTeX paragraph, equations, or drop a .tex file here…"></textarea>
+        </div>
+
+        <div class="editor-pane" data-dropzone="right">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span class="dot dot-ins"></span>
+              <span>Version B (Revised)</span>
+              <span id="right-filename" class="file-chip hidden"></span>
+            </div>
+            <div class="pane-actions">
+              <span id="right-meta" class="meta-text">0 lines</span>
+              <label class="btn btn-ghost btn-xs upload-label">
+                Upload .tex
+                <input type="file" id="right-file" accept=".tex,.txt,.latex" hidden />
+              </label>
+            </div>
+          </div>
+          <textarea id="right-input" class="code-input editor-textarea" spellcheck="false"
+            placeholder="Paste revised LaTeX paragraph, equations, or drop a .tex file here…"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison Workspace -->
+    <section class="card output-section">
+      <div class="output-toolbar no-print">
+        <div class="toolbar-group">
+          <div class="segmented" role="group" aria-label="Comparison Mode">
+            <button id="mode-raw" class="seg-btn" data-mode="raw">1. Raw LaTeX</button>
+            <button id="mode-rendered" class="seg-btn active" data-mode="rendered">2. Rendered LaTeX</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Comparison Layout">
+            <button id="layout-sbs" class="seg-btn active" data-layout="sbs">Side-by-Side</button>
+            <button id="layout-unified" class="seg-btn" data-layout="unified">Unified Inline</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group filters-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="opt-ignore-ws" />
+            <span>Ignore whitespace</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="opt-ignore-comments" />
+            <span>Ignore % comments</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="opt-ignore-fmt" />
+            <span>Ignore formatting</span>
+          </label>
+          <label class="checkbox-label" id="math-strip-toggle-wrap">
+            <input type="checkbox" id="opt-show-math-src" checked />
+            <span>Math source diff</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="stats-bar no-print">
+        <div class="stats-left">
+          <span id="stat-added" class="stat-pill ins">+0 added</span>
+          <span id="stat-deleted" class="stat-pill del">-0 deleted</span>
+          <span id="stat-extra" class="stat-pill neutral">0 math edits</span>
+          <span id="stat-hunks" class="meta-text">0 changes</span>
+        </div>
+
+        <div class="stats-right">
+          <div class="nav-group">
+            <button id="prev-hunk-btn" class="btn btn-ghost btn-xs" title="Previous change (Alt+Up)">↑ Prev</button>
+            <span id="hunk-indicator" class="meta-text">0 / 0</span>
+            <button id="next-hunk-btn" class="btn btn-ghost btn-xs" title="Next change (Alt+Down)">↓ Next</button>
+          </div>
+          <div class="divider-v"></div>
+          <button id="compile-pdf-btn" class="btn btn-secondary btn-xs" title="Compile diff PDF using local latexdiff/pdflatex">Compile PDF</button>
+          <button id="download-tex-btn" class="btn btn-ghost btn-xs" title="Download compilable diff.tex">diff.tex</button>
+          <button id="export-html-btn" class="btn btn-ghost btn-xs" title="Export standalone HTML report">Export HTML</button>
+          <button id="print-btn" class="btn btn-ghost btn-xs" title="Print or Save as PDF via browser">Print / PDF</button>
+        </div>
+      </div>
+
+      <!-- Hidden MathJax macro preload container -->
+      <div id="mathjax-macro-loader" class="sr-only" aria-hidden="true"></div>
+
+      <!-- Output Container -->
+      <div id="diff-output" class="diff-output">
+        <div class="empty-state">
+          Paste two LaTeX passages above or select an example to compare Raw and Rendered outputs.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PDF / Local TeX Modal -->
+  <div id="pdf-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pdf-modal-title">Local LaTeX PDF Compilation</h2>
+        <button id="close-modal-btn" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="pdf-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="modal-download-tex" class="btn btn-secondary btn-sm">Download diff.tex</button>
+        <button id="modal-download-pdf" class="btn btn-primary btn-sm hidden">Download diff.pdf</button>
+        <button id="modal-print-fallback" class="btn btn-primary btn-sm hidden">Browser Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

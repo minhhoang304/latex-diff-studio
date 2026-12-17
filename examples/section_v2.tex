@@ -1,0 +1,30 @@
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+
+\subsection{Convergence and Complexity Analysis}
+We evaluate the proposed accelerated iterative solver on $x \in \R^d$ with adaptive regularization parameter $\lambda_t > 0$.
+% Revised after reviewer feedback
+
+\begin{align}
+f(x) &= \frac{1}{2}\norm{Ax - b}_2^2 + \lambda_t \norm{x}_1 + \frac{\mu}{2}\norm{x}_2^2 \\
+x^{(t+1)} &= \mathrm{prox}_{\eta_t \lambda_t \|\cdot\|_1}\!\left(y^{(t)} - \eta_t \nabla g(y^{(t)})\right)
+\end{align}
+
+Key observations from the updated benchmark runs include:
+\begin{itemize}
+  \item Convergence is achieved in $78$ iterations on average using Nesterov momentum.
+  \item Memory overhead remains linear at $\mathcal{O}(d)$.
+  \item Runtime is reduced by $35\%$ compared with the unaccelerated baseline.
+\end{itemize}
+
+\begin{table}
+\caption{Updated Solver Benchmark Comparison}
+\begin{tabular}{lcc}
+\toprule
+Method & Iterations & Objective Value \\
+\midrule
+Baseline GD & 240 & $1.42 \times 10^{-2}$ \\
+Proposed Solver & 78 & $6.10 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
