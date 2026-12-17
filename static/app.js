@@ -55,6 +55,7 @@
     mathjaxBadge: document.getElementById('mathjax-badge'),
     texBadge: document.getElementById('tex-badge'),
     themeToggle: document.getElementById('theme-toggle'),
+    quitServerBtn: document.getElementById('quit-server-btn'),
     compilePdfBtn: document.getElementById('compile-pdf-btn'),
     downloadTexBtn: document.getElementById('download-tex-btn'),
     exportHtmlBtn: document.getElementById('export-html-btn'),
@@ -725,6 +726,73 @@ sudo tlmgr update --self && sudo tlmgr install latexdiff ulem xcolor</pre>
     }
   });
 
+  // Tab lifecycle (refresh-safe auto-shutdown when last tab closes) & Quit Server
+  const tabId = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : `tab_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  let tabClosedSent = false;
+  let serverStopped = false;
+
+  function registerTab() {
+    if (serverStopped) return;
+    tabClosedSent = false;
+    fetch('/api/tab-open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tab_id: tabId }),
+    }).catch(() => {});
+  }
+
+  function notifyTabClose() {
+    if (tabClosedSent || serverStopped) return;
+    tabClosedSent = true;
+    const payload = JSON.stringify({ tab_id: tabId });
+    if (navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: 'application/json' });
+      navigator.sendBeacon('/api/tab-close', blob);
+    } else {
+      fetch('/api/tab-close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  }
+
+  window.addEventListener('pagehide', notifyTabClose);
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) registerTab();
+  });
+
+  if (els.quitServerBtn) {
+    els.quitServerBtn.addEventListener('click', async () => {
+      if (serverStopped) return;
+      serverStopped = true;
+      els.quitServerBtn.disabled = true;
+      els.quitServerBtn.textContent = 'Stopping…';
+      try {
+        await fetch('/api/shutdown', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tab_id: tabId }),
+        });
+      } catch {
+        // Server may close the connection right as it shuts down
+      }
+      els.texBadge.textContent = 'Server Stopped';
+      els.texBadge.className = 'status-pill warn';
+      els.quitServerBtn.textContent = 'Stopped';
+      els.diffOutput.innerHTML = `
+        <div class="server-stopped-banner">
+          <h3>LaTeX CompaReTool server has stopped</h3>
+          <p>You can safely close this browser tab now, or relaunch <strong>LaTeXCompare.app</strong> anytime.</p>
+        </div>`;
+      setTimeout(() => { window.close(); }, 300);
+    });
+  }
+
+  registerTab();
   fetchCapabilities();
   fetchExamples();
   updateEditorMeta();

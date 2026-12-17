@@ -237,6 +237,82 @@ def load_examples() -> List[Dict[str, str]]:
     return examples
 
 
+
+
+class _ServerLifecycle:
+    """Tracks open browser tabs for refresh-safe auto-shutdown and manual quit."""
+
+    def __init__(self, auto_shutdown: bool = False, grace_seconds: float = 4.0) -> None:
+        self._lock = threading.Lock()
+        self.active_tabs: set[str] = set()
+        self.auto_shutdown = auto_shutdown
+        self.grace_seconds = grace_seconds
+        self._timer: Optional[threading.Timer] = None
+        self.httpd: Optional[ThreadingHTTPServer] = None
+        self.shutdown_requested = False
+
+    def attach(self, httpd: ThreadingHTTPServer, auto_shutdown: bool = True) -> None:
+        with self._lock:
+            self.httpd = httpd
+            self.auto_shutdown = auto_shutdown
+            self.shutdown_requested = False
+
+    def cancel_pending_shutdown(self) -> None:
+        with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+
+    def register_tab(self, tab_id: str) -> int:
+        with self._lock:
+            if tab_id:
+                self.active_tabs.add(tab_id)
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+            return len(self.active_tabs)
+
+    def unregister_tab(self, tab_id: str) -> int:
+        with self._lock:
+            self.active_tabs.discard(tab_id)
+            remaining = len(self.active_tabs)
+            if remaining == 0 and self.auto_shutdown and not self.shutdown_requested:
+                if self._timer is not None:
+                    self._timer.cancel()
+                self._timer = threading.Timer(self.grace_seconds, self._grace_expired)
+                self._timer.daemon = True
+                self._timer.start()
+            return remaining
+
+    def _grace_expired(self) -> None:
+        with self._lock:
+            if len(self.active_tabs) > 0:
+                return
+            self.shutdown_requested = True
+            httpd = self.httpd
+        if httpd is not None:
+            print("All browser tabs closed. Shutting down LaTeX CompaReTool...", flush=True)
+            httpd.shutdown()
+
+    def trigger_shutdown(self, delay: float = 0.15) -> None:
+        with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+            self.shutdown_requested = True
+            httpd = self.httpd
+        if httpd is not None:
+            def _stop() -> None:
+                print("Shutdown requested from UI. Stopping LaTeX CompaReTool...", flush=True)
+                httpd.shutdown()
+            t = threading.Timer(delay, _stop)
+            t.daemon = True
+            t.start()
+
+
+LIFECYCLE = _ServerLifecycle(auto_shutdown=False, grace_seconds=4.0)
+
+
 class CompareToolHandler(BaseHTTPRequestHandler):
     """HTTP handler serving static frontend assets and local JSON APIs."""
 
@@ -291,6 +367,7 @@ class CompareToolHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
         if path == "/" or path == "/index.html":
+            LIFECYCLE.cancel_pending_shutdown()
             self._serve_static("index.html")
         elif path.startswith("/static/"):
             self._serve_static(path[len("/static/") :])
@@ -335,6 +412,17 @@ class CompareToolHandler(BaseHTTPRequestHandler):
             engine = str(payload.get("engine", "pdflatex"))
             result = compile_diff_pdf(left, right, extra_macros, engine, options)
             self._send_json(result)
+        elif path == "/api/tab-open":
+            tab_id = str(payload.get("tab_id", "")).strip()
+            count = LIFECYCLE.register_tab(tab_id)
+            self._send_json({"status": "ok", "active_tabs": count})
+        elif path == "/api/tab-close":
+            tab_id = str(payload.get("tab_id", "")).strip()
+            count = LIFECYCLE.unregister_tab(tab_id)
+            self._send_json({"status": "ok", "active_tabs": count})
+        elif path == "/api/shutdown":
+            self._send_json({"status": "shutting_down"})
+            LIFECYCLE.trigger_shutdown(delay=0.15)
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 
@@ -355,10 +443,16 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Preferred port (default: 8765)")
     parser.add_argument("--no-open", action="store_true", help="Do not auto-open browser")
+    parser.add_argument(
+        "--no-auto-shutdown",
+        action="store_true",
+        help="Keep server running after all browser tabs are closed",
+    )
     args = parser.parse_args()
 
     port = _pick_port(args.host, args.port)
     httpd = ThreadingHTTPServer((args.host, port), CompareToolHandler)
+    LIFECYCLE.attach(httpd, auto_shutdown=not args.no_auto_shutdown)
     actual_port = httpd.server_address[1]
     url = f"http://{args.host}:{actual_port}"
 
@@ -380,6 +474,7 @@ def main() -> None:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down LaTeX CompaReTool...", flush=True)
+    finally:
         httpd.server_close()
 
 

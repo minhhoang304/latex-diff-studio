@@ -210,5 +210,26 @@ class TestServerHandlers(unittest.TestCase):
             self.assertGreater(rend_res["stats"]["hunk_count"], 0)
 
 
+    def test_tab_lifecycle_and_shutdown(self) -> None:
+        from server import LIFECYCLE
+        LIFECYCLE.active_tabs.clear()
+        LIFECYCLE.auto_shutdown = False
+        LIFECYCLE.shutdown_requested = False
+
+        p1 = json.dumps({"tab_id": "t1"}).encode("utf-8")
+        st, _, raw = _invoke_handler("POST", "/api/tab-open", p1)
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw.decode("utf-8"))["active_tabs"], 1)
+
+        st, _, raw = _invoke_handler("POST", "/api/tab-close", p1)
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw.decode("utf-8"))["active_tabs"], 0)
+
+        st, _, raw = _invoke_handler("POST", "/api/shutdown", b"{}")
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw.decode("utf-8"))["status"], "shutting_down")
+        self.assertTrue(LIFECYCLE.shutdown_requested)
+        LIFECYCLE.shutdown_requested = False
+
 if __name__ == "__main__":
     unittest.main()

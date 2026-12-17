@@ -908,3 +908,29 @@ body {
     padding: 0;
   }
 }
+
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--del-text);
+  border-color: var(--del-strong);
+}
+
+.btn-danger-ghost:hover {
+  background: var(--del-bg);
+  border-color: var(--del-border);
+}
+
+.server-stopped-banner {
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.server-stopped-banner h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.server-stopped-banner p {
+  margin: 0;
+  color: var(--muted);
+}
